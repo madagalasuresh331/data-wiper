@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Data Wiper</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M9 21l9-11 5 4-9 11H9z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script>
+    // Apply the saved theme before the page paints
+    try { const t = localStorage.getItem("dw-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="9" fill="#2563eb"/><path d="M9 21l9-11 5 4-9 11H9z" fill="#fff"/><path d="M7 25h18" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="sidebar-title">Data Wiper</div>
+        <div class="sidebar-subtitle">Dataset cleaning workspace</div>
+      </div>
+    </div>
+    <nav class="nav" aria-label="Pages">
+      <button class="nav-item active" data-page="upload">📤&nbsp;&nbsp;Upload</button>
+      <button class="nav-item" data-page="dataview">🧹&nbsp;&nbsp;Data View</button>
+      <button class="nav-item" data-page="pivot">📊&nbsp;&nbsp;Pivot Charts</button>
+      <button class="nav-item" data-page="graphs">📈&nbsp;&nbsp;Graphs</button>
+      <button class="nav-item" data-page="report">📝&nbsp;&nbsp;Report</button>
+      <button class="nav-item" data-page="ai">🤖&nbsp;&nbsp;AI Helper</button>
+    </nav>
+    <div class="file-chip" id="fileChip" hidden></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1>Data Wiper</h1>
+        <p class="small-note">Upload, clean, analyze, visualize, and generate AI-powered business insights.</p>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="themeToggle" checked>
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        <span class="toggle-label">🌙 Dark Mode</span>
+      </label>
+    </header>
+
+    <div id="noData" class="alert warning" hidden>Please upload dataset first from Upload page.</div>
+
+    <!-- ================= UPLOAD ================= -->
+    <section class="page" id="page-upload">
+      <h2>Upload Dataset</h2>
+      <p class="small-note">Upload your CSV or Excel file. The app will clean duplicates, null values, city names, data types, and prepare it for analysis.</p>
+
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".csv,.xlsx" hidden>
+        <div class="dz-icon" aria-hidden="true">⬆</div>
+        <div class="dz-text"><strong>Drag and drop a file here</strong><span>CSV or XLSX · up to 50 MB</span></div>
+        <span class="btn">Browse files</span>
+      </label>
+
+      <div id="uploadStatus"></div>
+
+      <div id="uploadResult" hidden>
+        <div class="metrics" id="uploadMetrics"></div>
+        <div class="actions">
+          <a class="btn" href="/api/download/csv" id="dlCsv">⬇ Download cleaned CSV</a>
+          <a class="btn secondary" href="/api/download/xlsx" id="dlXlsx">⬇ Download cleaned Excel</a>
+        </div>
+        <h3>Original Data Preview</h3>
+        <div class="table-wrap" id="originalPreview"></div>
+        <h3>Cleaned Data Preview</h3>
+        <div class="table-wrap" id="cleanedPreview"></div>
+      </div>
+    </section>
+
+    <!-- ================= DATA VIEW ================= -->
+    <section class="page" id="page-dataview" hidden>
+      <h2>Data View</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="cleaned">Cleaned Data</button>
+        <button class="tab" data-tab="structure">Structure</button>
+        <button class="tab" data-tab="info">Info</button>
+        <button class="tab" data-tab="describe">Describe</button>
+        <button class="tab" data-tab="correlation">Correlation</button>
+        <button class="tab" data-tab="nulls">Null Values</button>
+        <button class="tab" data-tab="duplicates">Duplicates</button>
+      </div>
+
+      <div class="tab-panel" id="tab-cleaned">
+        <p>Cleaned Dataset</p>
+        <div class="table-wrap tall" id="cleanedTable"></div>
+        <div class="pager">
+          <button class="btn secondary small" id="prevPage">‹ Prev</button>
+          <span id="pageInfo"></span>
+          <button class="btn secondary small" id="nextPage">Next ›</button>
+        </div>
+      </div>
+      <div class="tab-panel" id="tab-structure" hidden>
+        <p>Dataset Structure</p>
+        <div class="metrics" id="structMetrics"></div>
+        <div class="card struct-card" id="structSummary"></div>
+        <h3>Columns</h3>
+        <div class="table-wrap tall" id="structTable"></div>
+        <h3>What the cleaning changed</h3>
+        <div class="card" id="structCleaning"></div>
+      </div>
+      <div class="tab-panel" id="tab-info" hidden>
+        <p>Dataset Info</p>
+        <pre class="code" id="infoText"></pre>
+        <p>Column Types</p>
+        <div class="type-grid" id="typeGrid"></div>
+      </div>
+      <div class="tab-panel" id="tab-describe" hidden>
+        <p>Describe - Numeric</p>
+        <div class="table-wrap" id="describeNum"></div>
+        <div id="describeCatBlock">
+          <p>Describe - Categorical</p>
+          <div class="table-wrap" id="describeCat"></div>
+        </div>
+      </div>
+      <div class="tab-panel" id="tab-correlation" hidden>
+        <p>Correlation</p>
+        <div id="corrBlock">
+          <div class="table-wrap" id="corrTable"></div>
+          <div class="plot card" id="corrPlot"></div>
+        </div>
+        <div class="alert info" id="corrInfo" hidden>Need at least 2 numeric columns for correlation.</div>
+      </div>
+      <div class="tab-panel" id="tab-nulls" hidden>
+        <div class="two-col">
+          <div><p>Null Count Before Cleaning</p><div class="table-wrap" id="nullsBefore"></div></div>
+          <div><p>Null Count After Cleaning</p><div class="table-wrap" id="nullsAfter"></div></div>
+        </div>
+        <div class="alert info">Numeric nulls filled with median. Categorical nulls filled with mode. Date nulls filled with forward/backward fill.</div>
+      </div>
+      <div class="tab-panel" id="tab-duplicates" hidden>
+        <div class="metrics two" id="dupMetrics"></div>
+      </div>
+    </section>
+
+    <!-- ================= PIVOT ================= -->
+    <section class="page" id="page-pivot" hidden>
+      <h2>Pivot Charts</h2>
+      <div class="alert warning" id="pivotWarn" hidden></div>
+      <label class="field narrow">How many pivot charts do you want?
+        <input type="number" id="pivotCount" min="1" max="5" value="1">
+      </label>
+      <div id="pivotList"></div>
+    </section>
+
+    <!-- ================= GRAPHS ================= -->
+    <section class="page" id="page-graphs" hidden>
+      <h2>Graphs</h2>
+      <label class="field narrow">How many charts do you want?
+        <input type="number" id="graphCount" min="1" max="5" value="1">
+      </label>
+      <div id="graphList"></div>
+    </section>
+
+    <!-- ================= REPORT ================= -->
+    <section class="page" id="page-report" hidden>
+      <h2>Business Report</h2>
+      <div class="card">
+        <h2 class="report-h">1. What Happened</h2>
+        <ul id="whatHappened" class="report-list"></ul>
+        <h2 class="report-h">2. What To Do For Future</h2>
+        <ul id="futureAction" class="report-list"></ul>
+      </div>
+      <a class="btn" href="/api/report/download">⬇ Download Report</a>
+    </section>
+
+    <!-- ================= AI ================= -->
+    <section class="page" id="page-ai" hidden>
+      <h2>AI Helper</h2>
+      <div class="field">Choose AI model
+        <div class="radio-row" id="providerRow">
+          <label class="radio"><input type="radio" name="provider" value="simpoo🥉" checked><span id="grokLabel">Grok (xAI)</span></label>
+          <label class="radio"><input type="radio" name="provider" value="duopoo🥈"><span id="openaiLabel">OpenAI</span></label>
+          <label class="radio"><input type="radio" name="provider" value="tripoo(power 🥇)"><span id="anthropicLabel">Anthropic</span></label>
+        </div>
+      </div>
+      <div class="model-row">
+        <label class="field narrow">Model
+          <select id="modelSelect"><option>Loading…</option></select>
+        </label>
+        <button class="btn secondary small" id="refreshModels" title="Reload the list from the provider">↻ Refresh models</button>
+        <span class="small-note" id="modelNote"></span>
+      </div>
+      <div class="field">Quick insights
+        <div class="quick-row">
+          <button class="chip-btn" data-q="Give me a full analysis of this dataset: its structure, data quality, the most important insights with numbers, trends, and recommended actions.">✨ Full insight report</button>
+          <button class="chip-btn" data-q="Explain the structure of this dataset: what one row represents, every column with its type and role (ID, measure, dimension, date), the date range, and how the columns relate to each other.">🧱 Explain dataset structure</button>
+          <button class="chip-btn" data-q="What are the 5 to 8 most important insights in this data? Give the exact number behind each one and explain why it matters.">💡 Key insights</button>
+          <button class="chip-btn" data-q="Describe the trends over time and the relationships between columns. Which periods and segments are strongest and weakest?">📈 Trends and patterns</button>
+          <button class="chip-btn" data-q="What data quality issues did the cleaning fix, what issues remain (outliers, skew, imputed values), and how do they affect the conclusions?">⚠️ Data quality</button>
+        </div>
+      </div>
+      <label class="field">Or ask your own question
+        <input type="text" id="aiQuestion" placeholder="Example: Which city and product bring the most sales, and what should we do next?">
+      </label>
+      <button class="btn" id="askBtn">Ask AI</button>
+      <div id="aiStatus"></div>
+      <div id="aiResponseBlock" hidden>
+        <h3>AI Response</h3>
+        <div class="card md" id="aiResponse"></div>
+      </div>
+      <h3>AI History</h3>
+      <div id="aiHistory"><p class="small-note">No questions yet.</p></div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='vendor/plotly.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
